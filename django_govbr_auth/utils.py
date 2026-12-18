@@ -19,11 +19,33 @@ DEFAULT_GOVBR_ENDPOINTS = [
 ]
 
 
+def _with_provider(govbr_auth):
+    """Merge the values returned by ``GOVBR_AUTH["SETTINGS_PROVIDER"]`` over the static ``GOVBR_AUTH``.
+
+    The provider is a callable (or its dotted path) returning a dict with ``GOVBR_AUTH`` keys. It runs on every call,
+    so credentials kept outside ``settings.py`` (an admin, another service) apply without a redeploy. Keys it leaves
+    out, or returns as ``None``, keep the static value; caching is up to the provider.
+    """
+    provider = govbr_auth.get("SETTINGS_PROVIDER")
+    if not provider:
+        return govbr_auth
+    if isinstance(provider, str):
+        from django.utils.module_loading import import_string
+
+        provider = import_string(provider)
+    dynamic = provider()
+    if dynamic is None:
+        return govbr_auth
+    if not isinstance(dynamic, dict):
+        raise ImproperlyConfigured("GOVBR_AUTH['SETTINGS_PROVIDER'] must return a dict or None")
+    return {**govbr_auth, **{key: value for key, value in dynamic.items() if value is not None}}
+
+
 def get_govbr_settings():
     """Read and validate GOVBR_AUTH settings from Django settings."""
     from django.conf import settings
 
-    govbr_auth = getattr(settings, "GOVBR_AUTH", {})
+    govbr_auth = _with_provider(getattr(settings, "GOVBR_AUTH", {}))
 
     # Validate required fields
     required = ["CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI"]

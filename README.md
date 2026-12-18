@@ -102,6 +102,7 @@ urlpatterns = [
 | `LOGIN_HANDLER` | `str` | `"django_govbr_auth.handlers.DjangoAuthLoginHandler"` | Quem abre a sessão local, trata erros e faz o logout local |
 | `TOKEN_AUTH_METHOD` | `str` | `"client_secret_basic"` | `"client_secret_basic"` (HTTP Basic) ou `"client_secret_post"` (corpo) |
 | `USE_NONCE` | `bool` | `True` | Envia `nonce` e confere no `id_token` |
+| `SETTINGS_PROVIDER` | `str` ou chamável | `None` | Função (ou caminho dela) que devolve um `dict` com chaves de `GOVBR_AUTH`, lido a cada requisição; os valores não `None` sobrepõem os do `settings.py`. Permite trocar credenciais em tempo de execução (admin, outro serviço) sem deploy. O cache fica por conta da função |
 
 ---
 
