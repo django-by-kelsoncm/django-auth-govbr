@@ -118,3 +118,49 @@ def test_get_oauth2_client():
     client = get_oauth2_client()
     assert client.client_id == "test-client-id"
     assert client.base_url == STAGING_BASE_URL
+
+
+BASE = {"CLIENT_ID": "id", "CLIENT_SECRET": "sec", "REDIRECT_URI": "https://example.com"}
+
+
+def fornecedor():
+    return {"CLIENT_ID": "id-dinamico", "BASE_URL": "https://sso.acesso.gov.br", "SCOPES": None}
+
+
+def test_settings_provider_overrides_static_values():
+    with override_settings(GOVBR_AUTH={**BASE, "SETTINGS_PROVIDER": fornecedor}):
+        cfg = get_govbr_settings()
+    assert cfg["client_id"] == "id-dinamico"
+    assert cfg["client_secret"] == "sec"
+    assert cfg["base_url"] == "https://sso.acesso.gov.br"
+    assert cfg["scopes"] == ["openid", "email", "profile"]  # None keeps the static/default value
+
+
+def test_settings_provider_by_dotted_path():
+    with override_settings(GOVBR_AUTH={**BASE, "SETTINGS_PROVIDER": "tests.test_utils.fornecedor"}):
+        assert get_govbr_settings()["client_id"] == "id-dinamico"
+
+
+def test_settings_provider_runs_on_every_call():
+    valores = iter(["a", "b"])
+    with override_settings(GOVBR_AUTH={**BASE, "SETTINGS_PROVIDER": lambda: {"CLIENT_ID": next(valores)}}):
+        assert [get_govbr_settings()["client_id"] for _ in range(2)] == ["a", "b"]
+
+
+def test_settings_provider_can_fill_required_fields():
+    with override_settings(
+        GOVBR_AUTH={
+            "REDIRECT_URI": "https://example.com",
+            "SETTINGS_PROVIDER": lambda: {"CLIENT_ID": "x", "CLIENT_SECRET": "y"},
+        }
+    ):
+        assert get_govbr_settings()["client_secret"] == "y"
+    with override_settings(GOVBR_AUTH={"REDIRECT_URI": "https://example.com", "SETTINGS_PROVIDER": lambda: None}):
+        with pytest.raises(ImproperlyConfigured, match="CLIENT_ID"):
+            get_govbr_settings()
+
+
+def test_settings_provider_must_return_dict():
+    with override_settings(GOVBR_AUTH={**BASE, "SETTINGS_PROVIDER": lambda: ["x"]}):
+        with pytest.raises(ImproperlyConfigured, match="SETTINGS_PROVIDER"):
+            get_govbr_settings()
